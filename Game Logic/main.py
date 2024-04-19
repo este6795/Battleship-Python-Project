@@ -52,9 +52,101 @@ class Ship:
             update_game_screen(GAMESCREEN)
             for event in pygame.event.get():
                 if event.type == pygame.MOUSEBUTTONDOWN:
-                    if event.button == 1: 
-                        self.horiz_image_rect.center = self.vert_image_rect.center = self.rect.center
-                        self.active = False
+                    if not self.check_for_collisions(player_fleet): 
+                        if event.button == 1: 
+                            self.horiz_image_rect.center = self.vert_image_rect.center = self.rect.center
+                            self.active = False
+                    if event.button == 3: 
+                        self.rotate_ship()
+
+    def rotate_ship(self, doRotation=False):
+        """switch ship between vertical and horizontal"""
+        if self.active or doRotation == True:
+            if self.rotation == False:
+                self.rotation = True
+            else:
+                self.rotation = False
+            self.switch_image_and_rect()
+
+    def switch_image_and_rect(self):
+        """Switches from Horizontal to Vertical and vice versa"""
+        if self.rotation == True:
+            self.image = self.horiz_image
+            self.rect = self.horiz_image_rect
+        else:
+            self.image = self.vert_image
+            self.rect = self.vert_image_rect
+        self.horiz_image_rect.center = self.vert_image_rect.center = self.rect.center
+
+    def check_for_collisions(self, ship_list): 
+        '''
+        Makes sure ships do not collide with other ships
+        '''
+        s_list = ship_list.copy()
+        s_list.remove(self)
+        for item in s_list: 
+            if self.rect.colliderect(item.rect):
+                return True
+        return False
+
+    def check_for_rotate_collisions(self, shiplist):
+        """Check to make sure the ship is not going to collide with any other ship before rotating"""
+        slist = shiplist.copy()
+        slist.remove(self)
+        for ship in slist:
+            if self.rotation == True:
+                if self.vert_image_rect.colliderect(ship.rect):
+                    return True
+            else:
+                if self.horiz_image_rect.colliderect(ship.rect):
+                    return True
+        return False
+
+    def return_to_default_position(self):
+        """Returns the ship to its default position"""
+        if self.rotation == True:
+            self.rotate_ship(True)
+
+        self.rect.topleft = self.pos
+        self.horiz_image_rect.center = self.vert_image_rect.center = self.rect.center
+
+    def snap_to_grid_edge(self, gridCoords):
+        '''
+        Checks to see if ship is on edge of grid
+        '''
+        if self.rect.topleft != self.pos:
+
+            #  Check to see if the ships position is outside of the grid:
+            if self.rect.left > gridCoords[0][-1][0] + 40 or \
+                    self.rect.right < gridCoords[0][0][0] or \
+                    self.rect.top > gridCoords[-1][0][1] + 40 or \
+                    self.rect.bottom < gridCoords[0][0][1]:
+                self.return_to_default_position()
+
+            elif self.rect.right > gridCoords[0][-1][0] + 40:
+                self.rect.right = gridCoords[0][-1][0] + 40
+            elif self.rect.left < gridCoords[0][0][0]:
+                self.rect.left = gridCoords[0][0][0]
+            elif self.rect.top < gridCoords[0][0][1]:
+                self.rect.top = gridCoords[0][0][1]
+            elif self.rect.bottom > gridCoords[-1][0][1] + 40:
+                self.rect.bottom = gridCoords[-1][0][1] + 40
+            self.vert_image_rect.center = self.horiz_image_rect.center = self.rect.center
+
+    def snap_to_grid(self, gridCoords): 
+        '''
+        Allows for ship placement within the cells
+        '''
+        for rowX in gridCoords:
+            for cell in rowX:
+                if self.rect.left >= cell[0] and self.rect.left < cell[0] + CELLSIZE \
+                        and self.rect.top >= cell[1] and self.rect.top < cell[1] + CELLSIZE:
+                    if self.rotation == False:
+                        self.rect.topleft = (cell[0] + (CELLSIZE - self.image.get_width()) // 2, cell[1])
+                    else:
+                        self.rect.topleft = (cell[0], cell[1] + (CELLSIZE - self.image.get_height()) // 2)
+
+        self.horiz_image_rect.center = self.vert_image_rect.center = self.rect.center
 
     def draw(self, window): 
         """
@@ -71,11 +163,35 @@ class Guns:
         self.offset = offset
         self.rect = self.image.get_rect(center = pos)
     
+    def _update_image(self, angle):
+        self.image = pygame.transform.rotate(self.orig_image, -angle)
+        self.rect = self.image.get_rect(center=self.rect.center)
+
+
+    def rotate_guns(self, ship):
+        """Rotates the guns in relation to direction of the mouse cursor"""
+        direction = pygame.math.Vector2(pygame.mouse.get_pos()) - pygame.math.Vector2(self.rect.center)
+        radius, angle = direction.as_polar()
+        if not ship.rotation:
+            if self.rect.centery <= ship.vert_image_rect.centery and angle <= 0:
+                self._update_image(angle)
+            if self.rect.centery >= ship.vert_image_rect.centery and angle > 0:
+                self._update_image(angle)
+        else:
+            if self.rect.centerx <= ship.horiz_image_rect.centerx and (angle <= -90 or angle >= 90):
+                self._update_image(angle)
+            if self.rect.centerx >= ship.horiz_image_rect.centerx and (angle >= -90 and angle <= 90):
+                self._update_image(angle)
+
     def update(self, ship): 
         """
         Updating the guns Positions on the Ship
         """
-        self.rect.center = (ship.rect.centerx, ship.rect.centery + (ship.image.get_height()//2 * self.offset))
+        self.rotate_guns(ship)
+        if ship.rotation == False: 
+            self.rect.center = (ship.rect.centerx, ship.rect.centery + (ship.image.get_height()//2 * self.offset))
+        else: 
+            self.rect.center = (ship.rect.centerx + (ship.image.get_width()//2 * -self.offset), ship.rect.centery)
 
     def draw(self, window, ship): 
         self.update(ship)
@@ -163,6 +279,9 @@ def update_game_screen(window):
     #Draws ship to screen
     for ship in player_fleet: 
         ship.draw(window)
+        ship.snap_to_grid_edge(player_grid)
+        ship.snap_to_grid(player_grid)
+
   
     pygame.display.update()
 
@@ -253,5 +372,9 @@ while run_game:
                         ship.active = True
                         sort_fleet(ship, player_fleet)
                         ship.select_ship_and_move()
+            elif event.button == 3: 
+                for ship in player_fleet: 
+                    if ship.rect.collidepoint(pygame.mouse.get_pos()) and not ship.check_for_rotate_collisions(player_fleet): 
+                        ship.rotate_ship(True)
 
     update_game_screen(GAMESCREEN)     
