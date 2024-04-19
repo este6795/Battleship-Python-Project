@@ -43,14 +43,28 @@ class Ship:
                          self.gunCoordsOffset[num])
                 )
     
+    def select_ship_and_move(self): 
+        """
+        Selects the ship and moves it 
+        """
+        while self.active == True: 
+            self.rect.center = pygame.mouse.get_pos()
+            update_game_screen(GAMESCREEN)
+            for event in pygame.event.get():
+                if event.type == pygame.MOUSEBUTTONDOWN:
+                    if event.button == 1: 
+                        self.horiz_image_rect.center = self.vert_image_rect.center = self.rect.center
+                        self.active = False
+
     def draw(self, window): 
         """
         Draw the ship to screen
         """
         window.blit(self.image, self.rect)
         for guns in self.gunslist:
-            guns.draw(window)
+            guns.draw(window, self)
 class Guns: 
+    
     def __init__(self, image_path, pos, size, offset): 
         self.orig_image = load_image(image_path, size, True)
         self.image = self.orig_image
@@ -61,18 +75,12 @@ class Guns:
         """
         Updating the guns Positions on the Ship
         """
-        self.rect.center = (ship.rect.centerx, ship.rec.centery + (ship.image.get_height()//2 * self.offset))
+        self.rect.center = (ship.rect.centerx, ship.rect.centery + (ship.image.get_height()//2 * self.offset))
 
     def draw(self, window, ship): 
         self.update(ship)
         window.blit(self.image, self.rect)
 
-    #Functions
-    def draw(self, window): 
-        """
-        Draws the ship to the screen
-        """
-        window.blit(self.image, self.rect)
 
 #Utility Functions
 def create_game_grid(rows, cols, cellsize, pos): 
@@ -168,6 +176,13 @@ def load_image(path, size, rotate=False):
         image = pygame.transform.rotate(image, -90)
     return image 
 
+def sort_fleet(ship, ship_list):
+    """
+    Rearranges the list of ships
+    """
+    ship_list.remove(ship)
+    ship_list.append(ship)
+
 
 #Game Settings/Variables
 SCREENWIDTH = 1008 #(SCALE FACTOR BY 1.25!!!!)
@@ -231,5 +246,12 @@ while run_game:
         if event.type == pygame.QUIT: 
             RUNGAME = False
             pygame.quit()
+        elif event.type == pygame.MOUSEBUTTONDOWN: 
+            if event.button == 1:
+                for ship in player_fleet: 
+                    if ship.rect.collidepoint(pygame.mouse.get_pos()):
+                        ship.active = True
+                        sort_fleet(ship, player_fleet)
+                        ship.select_ship_and_move()
 
     update_game_screen(GAMESCREEN)     
