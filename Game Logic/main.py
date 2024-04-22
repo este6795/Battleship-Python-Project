@@ -238,16 +238,23 @@ class Button:
             self.randomize_ship_positions(computer_fleet, comupter_grid)
         elif self.name == 'Reset': 
             self.reset_ships(player_fleet)
+        elif self.name == 'Deploy': 
+            self.deployment_phase()
 
     def reset_ships(self, ship_list): 
         '''
         Resets ships to original location
         '''
-        for ship in ship_list: 
-            ship.return_to_default_position()
+        if DEPLOYMENT == True: 
+            for ship in ship_list: 
+                ship.return_to_default_position()
 
     def randomize_ship_positions(self, ship_list, game_grid):
-        random_ship_location(ship_list, game_grid)
+        if DEPLOYMENT == True:
+            random_ship_location(ship_list, game_grid)
+
+    def deployment_phase(self): 
+        pass
 
     def draw(self, window):
         self.focus_on_button(window)
@@ -395,12 +402,19 @@ def random_ship_location(ship_list, game_grid):
                 valid_position = True
         place_ships.append(ship)
 
+def deployment_phase(deployment): 
+    if deployment == True: 
+        return False
+    else:
+        return True 
+
 #Game Settings/Variables
 SCREENWIDTH = 1008 #(SCALE FACTOR BY 1.25!!!!)
 SCREENHEIGHT = 768
 ROWS = 10
 COLUMNS = 10
 CELLSIZE = 40
+DEPLOYMENT = True
 
 #Colors
 
@@ -446,7 +460,8 @@ print_game_logic()
 BUTTON_IMAGE = load_image('assets/images/buttons/button.png', (120, 40))
 BUTTONS = [
     Button(BUTTON_IMAGE, (120, 40), (15, 700), 'Randomize'),
-    Button(BUTTON_IMAGE, (120, 40), (150, 700), 'Reset')
+    Button(BUTTON_IMAGE, (120, 40), (150, 700), 'Reset'),
+    Button(BUTTON_IMAGE, (120, 40), (285, 700), 'Deploy')
 ]
 
 
@@ -458,25 +473,32 @@ run_game = True
 
 while run_game: 
 
+
+
     for event in pygame.event.get(): 
         if event.type == pygame.QUIT: 
             RUNGAME = False
             pygame.quit()
         elif event.type == pygame.MOUSEBUTTONDOWN: 
             if event.button == 1:
-                for ship in player_fleet: 
-                    if ship.rect.collidepoint(pygame.mouse.get_pos()):
-                        ship.active = True
-                        sort_fleet(ship, player_fleet)
-                        ship.select_ship_and_move()
+                if DEPLOYMENT == True:
+                    for ship in player_fleet: 
+                        if ship.rect.collidepoint(pygame.mouse.get_pos()):
+                            ship.active = True
+                            sort_fleet(ship, player_fleet)
+                            ship.select_ship_and_move()
                 
                 for button in BUTTONS:
                     if button.rect.collidepoint(pygame.mouse.get_pos()): 
                         button.action_on_press()
+                        if button.name == 'Deploy': 
+                            status = deployment_phase(DEPLOYMENT)
+                            DEPLOYMENT = status
 
             elif event.button == 3: 
-                for ship in player_fleet: 
-                    if ship.rect.collidepoint(pygame.mouse.get_pos()) and not ship.check_for_rotate_collisions(player_fleet): 
-                        ship.rotate_ship(True)
+                if DEPLOYMENT == True: 
+                    for ship in player_fleet: 
+                        if ship.rect.collidepoint(pygame.mouse.get_pos()) and not ship.check_for_rotate_collisions(player_fleet): 
+                            ship.rotate_ship(True)
 
     update_game_screen(GAMESCREEN)     
