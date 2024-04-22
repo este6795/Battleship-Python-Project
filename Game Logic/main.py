@@ -1,4 +1,5 @@
 import pygame
+import random
 
 pygame.init()
 
@@ -281,6 +282,11 @@ def update_game_screen(window):
         ship.draw(window)
         ship.snap_to_grid_edge(player_grid)
         ship.snap_to_grid(player_grid)
+    
+    for ship in computer_fleet:
+        ship.draw(window)
+        ship.snap_to_grid_edge(comupter_grid)
+        ship.snap_to_grid(comupter_grid)
 
   
     pygame.display.update()
@@ -302,6 +308,36 @@ def sort_fleet(ship, ship_list):
     ship_list.remove(ship)
     ship_list.append(ship)
 
+def random_ship_location(ship_list, game_grid): 
+    """
+    Selects random locations on the game grid for the battleships
+    """
+    place_ships = []
+    for i, ship in enumerate(ship_list): 
+        valid_position = False
+        while valid_position == False: 
+            ship.return_to_default_position()
+            rotate_ship = random.choice([True, False])
+            if rotate_ship == True: 
+                y_axis = random.randint(0, 9)
+                x_axis = random.randint(0, 9 - (ship.horiz_image.get_width()//40))
+                ship.rotate_ship(True)
+                ship.rect.topleft = game_grid[y_axis][x_axis]
+            else: 
+                y_axis = random.randint(0, 9 - (ship.vert_image.get_height()//40))
+                x_axis = random.randint(0, 9)
+                ship.rect.topleft = game_grid[y_axis][x_axis]
+            
+            if len(place_ships) > 0: 
+                for item in place_ships:
+                    if ship.rect.colliderect(item.rect): 
+                        valid_position = False
+                        break
+                    else: 
+                        valid_position = True
+            else: 
+                valid_position = True
+        place_ships.append(ship)
 
 #Game Settings/Variables
 SCREENWIDTH = 1008 #(SCALE FACTOR BY 1.25!!!!)
@@ -345,7 +381,8 @@ player_fleet = create_fleet()
 
 comupter_grid = create_game_grid(ROWS, COLUMNS, CELLSIZE, (SCREENWIDTH - (ROWS * CELLSIZE), 40))
 computer_logic = update_game_logic(ROWS, COLUMNS)
-computer_fleet = None
+computer_fleet = create_fleet()
+random_ship_location(computer_fleet, comupter_grid)
 
 print_game_logic()
 
