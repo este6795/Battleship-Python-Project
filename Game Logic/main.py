@@ -198,9 +198,63 @@ class Guns:
         self.update(ship)
         window.blit(self.image, self.rect)
 
+class Button: 
+    def __init__(self, image, size, pos, message):
+        self.name = message
+        self.image = image
+        self.image_larger = self.image
+        self.image_larger = pygame.transform.scale(self.image_larger, (size[0] + 10, size[1] + 10)) 
+        self.rect = self.image.get_rect()
+        self.rect.topleft = pos
+        self.radar_used = 0
+        self.active = False
+
+        self.message = self.add_text(message)
+        self.message_rect = self.message.get_rect(center = self.rect.center)
+
+    def add_text(self, message):
+        '''
+        Add font to a button image
+        '''
+        font = pygame.font.SysFont('Stencil', 15)
+        message = font.render(message, 1, (255, 255, 255))
+        return message
+
+    def focus_on_button(self, window): 
+        """
+        Brings attentino to which button is being focused on
+        """
+        if self.rect.collidepoint(pygame.mouse.get_pos()): 
+            window.blit(self.image_larger, (self.rect[0] - 5, self.rect[1] - 5, self.rect[2], self.rect[3]))
+        else:
+            window.blit(self.image, self.rect)
+
+    def action_on_press(self): 
+        """
+        Adds functionality to buttons
+        """
+        if self.name == 'Randomize':
+            self.randomize_ship_positions(player_fleet, player_grid)
+            self.randomize_ship_positions(computer_fleet, comupter_grid)
+        elif self.name == 'Reset': 
+            self.reset_ships(player_fleet)
+
+    def reset_ships(self, ship_list): 
+        '''
+        Resets ships to original location
+        '''
+        for ship in ship_list: 
+            ship.return_to_default_position()
+
+    def randomize_ship_positions(self, ship_list, game_grid):
+        random_ship_location(ship_list, game_grid)
+
+    def draw(self, window):
+        self.focus_on_button(window)
+        window.blit(self.message, self.message_rect)
 
 #Utility Functions
-def create_game_grid(rows, cols, cellsize, pos): 
+def create_game_grid(rows, cols, cellsize, pos):    
     """
     Creats a game grid with coordianates for each cell
     """
@@ -288,6 +342,8 @@ def update_game_screen(window):
         ship.snap_to_grid_edge(comupter_grid)
         ship.snap_to_grid(comupter_grid)
 
+    for button in BUTTONS:
+        button.draw(window)
   
     pygame.display.update()
 
@@ -356,19 +412,19 @@ pygame.display.set_caption('Battleship')
 #Game Lists/Dictionaries
 FLEET = {
     # name, image, position, size, number of guns, gun file path, gun size, gun coordinate offset
-    'battleship': ['battleShip', 'assets/images/ships/battleship/battleship.png',(100, 500),(32, 156), 
+    'battleship': ['battleShip', 'assets/images/ships/battleship/battleship.png',(100, 450),(32, 156), 
                    4, 'assets/images/ships/battleship/battleshipgun.png',(0.4, 0.125) ,[-0.525, -0.34, 0.67, 0.49]],
-    'cruiser': ['cruiser', 'assets/images/ships/cruiser/cruiser.png', (160, 500), (32, 156),
+    'cruiser': ['cruiser', 'assets/images/ships/cruiser/cruiser.png', (160, 450), (32, 156),
                 2, 'assets/images/ships/cruiser/cruisergun.png', (0.4, 0.125), [-0.36, 0.64]],
-    'destroyer': ['destroyer', 'assets/images/ships/destroyer/destroyer.png', (220, 500), (24, 116),
+    'destroyer': ['destroyer', 'assets/images/ships/destroyer/destroyer.png', (220, 450), (24, 116),
                   2, 'assets/images/ships/destroyer/destroyergun.png', (0.5, 0.15), [-0.52, 0.71]],
-    'patrol boat': ['patrol boat', 'assets/images/ships/patrol boat/patrol boat.png', (340, 500), (16, 76),
+    'patrol boat': ['patrol boat', 'assets/images/ships/patrol boat/patrol boat.png', (340, 450), (16, 76),
                     0, '', None, None],
-    'submarine': ['submarine', 'assets/images/ships/submarine/submarine.png', (280, 500), (24, 116),
+    'submarine': ['submarine', 'assets/images/ships/submarine/submarine.png', (280, 450), (24, 116),
                   1, 'assets/images/ships/submarine/submarinegun.png', (0.25, 0.125), [-0.45]],
-    'carrier': ['carrier', 'assets/images/ships/carrier/carrier.png', (40, 500), (36, 196),
+    'carrier': ['carrier', 'assets/images/ships/carrier/carrier.png', (40, 450), (36, 196),
                 0, '', None, None],
-    'rescue ship': ['rescue ship', 'assets/images/ships/rescue ship/rescue ship.png', (400, 500), (16, 76),
+    'rescue ship': ['rescue ship', 'assets/images/ships/rescue ship/rescue ship.png', (400, 450), (16, 76),
                     0, '', None, None]
 }
 
@@ -387,7 +443,11 @@ random_ship_location(computer_fleet, comupter_grid)
 print_game_logic()
 
 #Loading Game Images and Sounds
-
+BUTTON_IMAGE = load_image('assets/images/buttons/button.png', (120, 40))
+BUTTONS = [
+    Button(BUTTON_IMAGE, (120, 40), (15, 700), 'Randomize'),
+    Button(BUTTON_IMAGE, (120, 40), (150, 700), 'Reset')
+]
 
 
 #Initializing Player
@@ -409,6 +469,11 @@ while run_game:
                         ship.active = True
                         sort_fleet(ship, player_fleet)
                         ship.select_ship_and_move()
+                
+                for button in BUTTONS:
+                    if button.rect.collidepoint(pygame.mouse.get_pos()): 
+                        button.action_on_press()
+
             elif event.button == 3: 
                 for ship in player_fleet: 
                     if ship.rect.collidepoint(pygame.mouse.get_pos()) and not ship.check_for_rotate_collisions(player_fleet): 
