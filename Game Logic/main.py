@@ -2,6 +2,7 @@ import pygame
 import random
 
 pygame.init()
+pygame.mixer.init()
 
 #Assets and Objects
 class Ship: 
@@ -50,7 +51,7 @@ class Ship:
         """
         while self.active == True: 
             self.rect.center = pygame.mouse.get_pos()
-            update_game_screen(GAMESCREEN)
+            update_game_screen(GAMESCREEN, GAMESTATE)
             for event in pygame.event.get():
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     if not self.check_for_collisions(player_fleet): 
@@ -168,7 +169,6 @@ class Guns:
         self.image = pygame.transform.rotate(self.orig_image, -angle)
         self.rect = self.image.get_rect(center=self.rect.center)
 
-
     def rotate_guns(self, ship):
         """Rotates the guns in relation to direction of the mouse cursor"""
         direction = pygame.math.Vector2(pygame.mouse.get_pos()) - pygame.math.Vector2(self.rect.center)
@@ -222,30 +222,38 @@ class Button:
 
     def focus_on_button(self, window): 
         """
-        Brings attentino to which button is being focused on
+        Brings attention to which button is being focused on
         """
-        if self.rect.collidepoint(pygame.mouse.get_pos()): 
-            window.blit(self.image_larger, (self.rect[0] - 5, self.rect[1] - 5, self.rect[2], self.rect[3]))
-        else:
-            window.blit(self.image, self.rect)
+        if self.active: 
+            if self.rect.collidepoint(pygame.mouse.get_pos()): 
+                window.blit(self.image_larger, (self.rect[0] - 5, self.rect[1] - 5, self.rect[2], self.rect[3]))
+            else:
+                window.blit(self.image, self.rect)
 
     def action_on_press(self): 
         """
         Adds functionality to buttons
         """
-        if self.name == 'Randomize':
-            self.randomize_ship_positions(player_fleet, player_grid)
-            self.randomize_ship_positions(computer_fleet, comupter_grid)
-        elif self.name == 'Reset': 
-            self.reset_ships(player_fleet)
-        elif self.name == 'Deploy': 
-            self.deployment_phase()
-        elif self.name == 'Quit': 
-            pass
-        elif self.name == 'Redeploy': 
-            self.restart_the_game()
+        computer_selected = None
+        if self.active:
+            if self.name == 'Randomize':
+                self.randomize_ship_positions(player_fleet, player_grid)
+                self.randomize_ship_positions(computer_fleet, comupter_grid)
+            elif self.name == 'Reset': 
+                self.reset_ships(player_fleet)
+            elif self.name == 'Deploy': 
+                self.deployment_phase()
+            elif self.name == 'Quit': 
+                pass
+            elif self.name == 'Redeploy': 
+                self.restart_the_game()
+            elif self.name == 'Easy Computer': 
+                computer = Easy_Computer()
+                computer_selected = 'Easy'
+            elif self.name == 'Hard Computer': 
+                computer = Hard_Computer()
+                computer_selected = 'Hard'
         
-
     def reset_ships(self, ship_list): 
         '''
         Resets ships to original location
@@ -311,13 +319,17 @@ class Player:
                     if pos_x >= col_x[0] and pos_x < col_x[0] + 40 and pos_y >= col_x[1] and pos_y <= col_x[1] + 40: 
                         if logic_grid[i][j] != ' ':
                             if logic_grid[i][j] == 'o':
-                                print('Hit')
+                               # print('Hit')
                                 TOKENS.append(Tokens(REDTOKEN, grid[i][j], 'Hit', None, None, None))
                                 logic_grid[i][j] = 'T' 
+                                SHOTSOUND.play()
+                                HITSOUND.play()
                                 self.turn = False
                         else: 
                             logic_grid[i][j] = 'x'
-                            print('Miss')
+                            #print('Miss')
+                            SHOTSOUND.play()
+                            MISSSOUND.play()
                             TOKENS.append(Tokens(GREENTOKEN, grid[i][j], 'Miss', None, None, None))
                             self.turn = False
 
@@ -336,29 +348,132 @@ class Easy_Computer:
         return message
 
     def make_attack(self, game_logic): 
-        valid_choice = False
-        while not valid_choice: 
-            row_x = random.randint(0, 9)
-            col_x = random.randint(0, 9)
+   #     print('Computer Turn')
+   #     print('Current Logic',  game_logic)
+      #  COMPUTERTIMER = pygame.time.get_ticks()
+        if self.turn: 
+            valid_choice = False
+            while not valid_choice: 
+                row_x = random.randint(0, 9)
+                col_x = random.randint(0, 9)
 
-            if game_logic[row_x][col_x] == ' ' or game_logic[row_x][col_x] == 'o': 
-                valid_choice = True
-        
-        if game_logic[row_x][col_x] == 'o': 
-            print('Hit Player Ship')
-            TOKENS.append(Tokens(REDTOKEN, player_grid[row_x][col_x], 'Hit', FIRETOKENIMAGELIST, EXPLOSIONIMAGELIST, None))
-            game_logic[row_x][col_x] = 'T'
-            self.turn = False
+                if game_logic[row_x][col_x] == ' ' or game_logic[row_x][col_x] == 'o': 
+                    valid_choice = True
+     #       print("Computer chose row:", row_x, "column:", col_x)
+           
+            if game_logic[row_x][col_x] == 'o': 
+     #           print('Hit Player Ship')
+                TOKENS.append(Tokens(REDTOKEN, player_grid[row_x][col_x], 'Hit', FIRETOKENIMAGELIST, EXPLOSIONIMAGELIST, None))
+                game_logic[row_x][col_x] = 'T'
+                SHOTSOUND.play()
+                HITSOUND.play()
+                self.turn = False
+            else: 
+                game_logic[row_x][col_x] = 'x'
+                print('Miss')
+                TOKENS.append(Tokens(BLUETOKEN, player_grid[row_x][col_x], 'Miss', None, None, None))
+                SHOTSOUND.play()
+                MISSSOUND.play()
+                self.turn = False
+  #              print("Current game state after attack:", game_logic)
         else: 
-            game_logic[row_x][col_x] = 'x'
-            print('Miss')
-            TOKENS.append(Tokens(BLUETOKEN, player_grid[row_x][col_x], 'Miss', None, None, None))
-            self.turn = False
+            print("Computer's turn skipped due to time constraint")
+     #   print('Computer Turn Ends')
+       
         return self.turn
     
     def draw(self, window): 
         if self.turn: 
             window.blit(self.status, (comupter_grid[0][0][0] - CELLSIZE, comupter_grid[-1][-1][1] + CELLSIZE))
+
+
+class Hard_Computer(Easy_Computer):
+    def __init__(self):
+        super().__init__()
+        self.moves = []
+        self.name = 'Hard Computer'
+
+
+    def makeAttack(self, gamelogic):
+   #     print("Current moves:", self.moves)
+        if len(self.moves) == 0:
+         #   COMPTURNTIMER = pygame.time.get_ticks()
+     #       print("No moves available. Selecting random attack.")
+            if self.turn:
+                validChoice = False
+                while not validChoice:
+                    rowX = random.randint(0, 9)
+                    rowY = random.randint(0, 9)
+
+                    if gamelogic[rowX][rowY] == ' ' or gamelogic[rowX][rowY] == 'o':
+                        validChoice = True
+
+                if gamelogic[rowX][rowY] == 'o':
+                    TOKENS.append(
+                        Tokens(REDTOKEN, player_grid[rowX][rowY], 'Hit', FIRETOKENIMAGELIST, EXPLOSIONIMAGELIST, None))
+                    gamelogic[rowX][rowY] = 'T'
+                    SHOTSOUND.play()
+                    HITSOUND.play()
+                    self.generate_moves((rowX, rowY), gamelogic)
+                    self.turn = False
+                else:
+                    gamelogic[rowX][rowY] = 'x'
+                    TOKENS.append(Tokens(BLUETOKEN, player_grid[rowX][rowY], 'Miss', None, None, None))
+                    SHOTSOUND.play()
+                    MISSSOUND.play()
+                    self.turn = False
+
+        elif len(self.moves) > 0:
+            #COMPTURNTIMER = pygame.time.get_ticks()
+        #    print("Using stored moves to attack.")
+            if self.turn:
+                rowX, rowY = self.moves[0]
+                TOKENS.append(Tokens(REDTOKEN, player_grid[rowX][rowY], 'Hit', FIRETOKENIMAGELIST, EXPLOSIONIMAGELIST, None))
+                gamelogic[rowX][rowY] = 'T'
+                SHOTSOUND.play()
+                HITSOUND.play()
+                self.moves.remove((rowX, rowY))
+                self.turn = False
+        return self.turn
+
+
+    def generate_moves(self, coords, grid, lstDir=None):
+        x, y = coords
+       # print("Generating moves for coords:", coords, "Direction:", lstDir)
+        nx, ny = 0, 0
+        for direction in ['North', 'South', 'East', 'West']:
+            if direction == 'North' and lstDir != 'North':
+                nx = x - 1
+                ny = y
+                if not (nx > 9 or ny > 9 or nx < 0 or ny < 0):
+                    if (nx, ny) not in self.moves and grid[nx][ny] == 'o':
+                        self.moves.append((nx, ny))
+                        self.generate_moves((nx, ny), grid, 'South')
+
+            if direction == 'South' and lstDir != 'South':
+                nx = x + 1
+                ny = y
+                if not (nx > 9 or ny > 9 or nx < 0 or ny < 0):
+                    if (nx, ny) not in self.moves and grid[nx][ny] == 'o':
+                        self.moves.append((nx, ny))
+                        self.generate_moves((nx, ny), grid, 'North')
+
+            if direction == 'East' and lstDir != 'East':
+                nx = x
+                ny = y + 1
+                if not (nx > 9 or ny > 9 or nx < 0 or ny < 0):
+                    if (nx, ny) not in self.moves and grid[nx][ny] == 'o':
+                        self.moves.append((nx, ny))
+                        self.generate_moves((nx, ny), grid, 'West')
+
+            if direction == 'West' and lstDir != 'West':
+                nx = x
+                ny = y - 1
+                if not (nx > 9 or ny > 9 or nx < 0 or ny < 0):
+                    if (nx, ny) not in self.moves and grid[nx][ny] == 'o':
+                        self.moves.append((nx, ny))
+                        self.generate_moves((nx, ny), grid, 'East')
+        return
 
 class Tokens: 
     def __init__(self, image, pos, action, image_list = None, explosion_list = None, sound_file = None): 
@@ -482,11 +597,15 @@ def create_fleet():
         )
     return fleet
 
-def update_game_screen(window): 
+def deployment_screen(window): 
     window.fill((0, 0, 0))
 
+    window.blit(BACKGROUND, (0, 0))
+    window.blit(PGAMEGRIDIMG, (0, 0))
+    window.blit(CGAMEGRIDIMG, (comupter_grid[0][0][0] - 40, comupter_grid[0][0][1] - 40))
+
     #Draws Player and Computer Grids
-    show_grid_screen(window, player_grid, comupter_grid, CELLSIZE)
+    #show_grid_screen(window, player_grid, comupter_grid, CELLSIZE)
   
     #Draws ship to screen
     for ship in player_fleet: 
@@ -494,13 +613,19 @@ def update_game_screen(window):
         ship.snap_to_grid_edge(player_grid)
         ship.snap_to_grid(player_grid)
     
+    display_ship_names(window)
+
     for ship in computer_fleet:
         ship.draw(window)
         ship.snap_to_grid_edge(comupter_grid)
         ship.snap_to_grid(comupter_grid)
 
     for button in BUTTONS:
-        button.draw(window)
+        if button.name in ['Randomize', 'Reset', 'Deploy', 'Quit', 'Radar Scan', 'Redeploy']:
+            button.active = True
+            button.draw(window)
+        else:
+            button.active = False
     
     computer.draw(window)
 
@@ -595,6 +720,27 @@ def random_ship_location(ship_list, game_grid):
                 valid_position = True
         place_ships.append(ship)
 
+def display_ship_names(window):
+    """Posting the ship labels to the screen in the correct positions"""
+    shipLabels = []
+    for ship in ['carrier', 'battleship', 'cruiser', 'destroyer', 'submarine', 'patrol boat', 'rescue boat']:
+        shipLabels.append(ship_label_maker(ship))
+    startPos = 25
+    for item in shipLabels:
+        window.blit(item, (startPos, 600))
+        startPos += 75
+
+def main_menu_screen(window):
+    window.fill((0, 0, 0))
+    window.blit(MAINMENUIMAGE, (0, 0))
+
+    for button in BUTTONS:
+        if button.name in ['Easy Computer', 'Hard Computer']:
+            button.active = True
+            button.draw(window)
+        else:
+            button.active = False
+
 def deployment_phase(deployment): 
     if deployment == True: 
         return False
@@ -648,13 +794,56 @@ def update_game_logic(coord_grid, ship_list, game_logic):
                     if pygame.rect.Rect(col_x[0], col_x[1], CELLSIZE, CELLSIZE).colliderect(ship.rect):
                         game_logic[i][j] = 'o'
 
-def take_turns(p1, p2): 
-    if p1.turn == True: 
+def check_for_winners(grid):
+    for row in grid:
+        for cell in row:
+            if cell == 'o':
+                return False  # Found at least one ship, not all ships are sunk
+    return True  # All ships are sunk
+
+def ship_label_maker(msg):
+    """Makes the ship labels to display on the screen"""
+    textMessage = pygame.font.SysFont('Stencil', 15)
+    textMessage = textMessage.render(msg, 1, (0, 17, 167))
+    textMessage = pygame.transform.rotate(textMessage, 90)
+    return textMessage
+
+def take_turns(p1, p2):
+  #  print(f'Player: {p1.turn}\nComputer:{p2.turn}')
+    if p1.turn:
         p2.turn = False
-    else: 
+    else:
+    # print(p2.name)
         p2.turn = True
-        if not p2.make_attack(player_logic): 
-            p1.turn = True 
+        if p2.name == 'Easy Computer':
+            p2.make_attack(player_logic)
+        elif p2.name == 'Hard Computer': 
+            p2.makeAttack(player_logic)
+    #    print('Attempted Attack')
+        p1.turn = True
+
+
+def end_screen(window):
+    window.fill((0, 0, 0))
+
+    window.blit(ENDSCREENIMAGE, (0, 0))
+
+    for button in BUTTONS:
+        if button.name in ['Easy Computer', 'Hard Computer', 'Quit']:
+            button.active = True
+            button.draw(window)
+        else:
+            button.active = False
+
+def update_game_screen(window, GAMESTATE):
+    if GAMESTATE == 'Main Menu':
+        main_menu_screen(window)
+    elif GAMESTATE == 'Deployment':
+        deployment_screen(window)
+    elif GAMESTATE == 'Game Over':
+        end_screen(window)
+
+    pygame.display.update()
 
 #Game Settings/Variables
 SCREENWIDTH = 1008 #(SCALE FACTOR BY 1.25!!!!)
@@ -666,6 +855,8 @@ DEPLOYMENT = True
 SCANNER = False
 INDEXNUM = 0 
 BLIPPOSITION = None
+TURNTIMER = pygame.time.get_ticks()
+GAMESTATE = 'Main Menu'
 
 #Colors
 
@@ -694,7 +885,7 @@ FLEET = {
     'rescue ship': ['rescue ship', 'assets/images/ships/rescue ship/rescue ship.png', (400, 450), (16, 76),
                     0, '', None, None]
 }
-
+STAGE = ['Main Menu', 'Deployment', 'Game Over']
 
 #Loading Game Variables
 player_grid = create_game_grid(ROWS, COLUMNS, CELLSIZE, (40,40))
@@ -710,11 +901,19 @@ random_ship_location(computer_fleet, comupter_grid)
 print_game_logic()
 
 #Loading Game Images and Sounds
+MAINMENUIMAGE = load_image('assets/images/background/Battleship.jpg', (SCREENWIDTH // 3 * 2, SCREENHEIGHT))
+ENDSCREENIMAGE = load_image('assets/images/background/Carrier.jpg', (SCREENWIDTH, SCREENHEIGHT))
+BACKGROUND = load_image('assets/images/background/gamebg.png', (SCREENWIDTH, SCREENHEIGHT))
+PGAMEGRIDIMG = load_image('assets/images/grids/player_grid.png', ((ROWS + 1) * CELLSIZE, (COLUMNS + 1) * CELLSIZE))
+CGAMEGRIDIMG = load_image('assets/images/grids/comp_grid.png', ((ROWS + 1) * CELLSIZE, (COLUMNS + 1) * CELLSIZE))
+BUTTONIMAGE1 = load_image('assets/images/buttons/button.png', (200, 80))
 BUTTON_IMAGE = load_image('assets/images/buttons/button.png', (120, 40))
 BUTTONS = [
     Button(BUTTON_IMAGE, (120, 40), (15, 700), 'Randomize'),
     Button(BUTTON_IMAGE, (120, 40), (150, 700), 'Reset'),
-    Button(BUTTON_IMAGE, (120, 40), (285, 700), 'Deploy')
+    Button(BUTTON_IMAGE, (120, 40), (285, 700), 'Deploy'),
+    Button(BUTTONIMAGE1, (200, 80), (750, SCREENHEIGHT // 2 - 150), 'Easy Computer'),
+    Button(BUTTONIMAGE1, (200, 80), (750, SCREENHEIGHT // 2 + 150), 'Hard Computer')
 ]
 
 REDTOKEN  = load_image('assets/images/tokens/redtoken.png', (CELLSIZE, CELLSIZE))
@@ -733,6 +932,27 @@ RADARGRIDIMAGES = load_animation_images('assets/images/radar_base/radar_anim',36
 RADARBLIPIMAGES = load_animation_images('assets/images/radar_blip/blip_', 11, (40, 40))
 RADARGRID = load_image('assets/images/grids/grid_faint.png', ((ROWS) * CELLSIZE, (COLUMNS) * CELLSIZE))
 
+HITSOUND = pygame.mixer.Sound('assets/sounds/explosion.wav')
+HITSOUND.set_volume(0.05)
+
+SHOTSOUND = pygame.mixer.Sound('assets/sounds/gunshot.wav')
+SHOTSOUND.set_volume(0.05)
+
+MISSSOUND = pygame.mixer.Sound('assets/sounds/splash.wav')
+MISSSOUND.set_volume(0.05)
+
+VICTORYSOUND = pygame.mixer.Sound('assets/sounds/victory.mp3')
+VICTORYSOUND.set_volume(0.5)
+#VICTORYSOUND.play()
+
+DEFEATSOUND = pygame.mixer.Sound('assets/sounds/defeat.mp3')
+DEFEATSOUND.set_volume(0.5)
+DEFEATSOUND.play()
+
+BACKGROUNDMUSIC = pygame.mixer.music.load('assets/sounds/background.mp3')
+pygame.mixer.music.set_volume(0.2)
+pygame.mixer.music.play(loops = -1)
+
 #Initializing Player
 player_1 = Player()
 computer = Easy_Computer()
@@ -741,15 +961,14 @@ computer = Easy_Computer()
 run_game = True
 
 while run_game: 
-
-
-
     for event in pygame.event.get(): 
+       # print("Current game state:", GAMESTATE)
         if event.type == pygame.QUIT: 
             run_game = False
             pygame.quit()
         elif event.type == pygame.MOUSEBUTTONDOWN: 
             if event.button == 1:
+               # print("Left mouse button clicked")
                 if DEPLOYMENT == True:
                     for ship in player_fleet: 
                         if ship.rect.collidepoint(pygame.mouse.get_pos()):
@@ -760,21 +979,47 @@ while run_game:
                 else: 
                     if player_1.turn == True:
                        player_1.make_attack(comupter_grid, computer_logic)
+                       if player_1.turn == False: 
+                           TURNTIMER = pygame.time.get_ticks()
                 
                 for button in BUTTONS:
                     if button.rect.collidepoint(pygame.mouse.get_pos()): 
-                        if button.name == 'Deploy': 
+                #        print("Clicked on button:", button.name)
+                 #       print("Button active:", button.active)
+                        if button.name == 'Deploy' and button.active == True: 
+                  #          print("Deploy button clicked and active")
                             status = deployment_phase(DEPLOYMENT)
                             DEPLOYMENT = status
-                        elif button.name == 'Redeploy': 
+                   #         print("Deployment status:", DEPLOYMENT)
+                        elif button.name == 'Redeploy' and button.active == True: 
                             status = deployment_phase(DEPLOYMENT)
                             DEPLOYMENT = status
-                        elif button.name == 'Quit': 
+                        elif button.name == 'Quit' and button.active == True: 
                             run_game = False
-                        elif button.name == 'Radar Scan': 
+                        elif button.name == 'Radar Scan' and button.active == True: 
                             SCANNER = True
                             INDEXNUM = 0
                             BLIPPOSITION = pick_random_ship_location(computer_logic)
+                        elif (button.name == 'Easy Computer' or button.name == 'Hard Computer') and button.active == True: 
+                            if button.name == 'Easy Computer':
+                                computer = Easy_Computer()
+                                print('Easy Computer Selected')
+
+                            elif button.name == 'Hard Computer':
+                                computer = Hard_Computer()
+                                print('Hard Computer Selected')
+                            if GAMESTATE == 'Game Over':
+                                TOKENS.clear()
+                                for ship in player_fleet:
+                                    ship.return_to_default_position()
+                                random_ship_location(computer_fleet, comupter_grid)
+                                player_logic = create_game_logic(ROWS, COLUMNS)
+                                update_game_logic(player_grid, player_fleet, player_logic)
+                                computer_logic = create_game_logic(ROWS, COLUMNS)
+                                update_game_logic(comupter_grid, computer_fleet, computer_logic)
+                                status = deployment_phase(DEPLOYMENT)
+                                DEPLOYMENT = status
+                            GAMESTATE = STAGE[1]
                         button.action_on_press()
 
 
@@ -787,6 +1032,27 @@ while run_game:
                         if ship.rect.collidepoint(pygame.mouse.get_pos()) and not ship.check_for_rotate_collisions(player_fleet): 
                             ship.rotate_ship(True)
     take_turns(player_1, computer)
-    update_game_screen(GAMESCREEN)    
+
+  #  if player_1.turn:
+  #      print("Player's turn")
+  #  else:
+  #      print("Computer's turn")
+
+    update_game_screen(GAMESCREEN, GAMESTATE)    
     if SCANNER == True: 
         INDEXNUM += 1
+    
+    if GAMESTATE == 'Deployment' and DEPLOYMENT != True:
+        player1Wins = check_for_winners(computer_logic)
+        computerWins = check_for_winners(player_logic)
+#        print("Player 1 wins:", player1Wins)
+ #       print("Computer wins:", computerWins)
+        if player1Wins == True: 
+            GAMESTATE = STAGE[2]
+            VICTORYSOUND.play()
+            print('Playing VICTORY sound')
+        elif computerWins == True:
+            GAMESTATE = STAGE[2]
+            DEFEATSOUND.play()
+            print('Playing DEFEAT sound')
+  #          print("Winner condition triggered")
