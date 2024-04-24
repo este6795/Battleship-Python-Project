@@ -283,7 +283,7 @@ class Player:
                         else: 
                             logic_grid[i][j] = 'x'
                             print('Miss')
-                            TOKENS.apend(Tokens(GREENTOKEN, grid[i][j], 'Miss', None, None, None))
+                            TOKENS.append(Tokens(GREENTOKEN, grid[i][j], 'Miss', None, None, None))
                             self.turn = False
 
 class Easy_Computer:
