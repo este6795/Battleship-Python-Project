@@ -240,6 +240,11 @@ class Button:
             self.reset_ships(player_fleet)
         elif self.name == 'Deploy': 
             self.deployment_phase()
+        elif self.name == 'Quit': 
+            pass
+        elif self.name == 'Redeploy': 
+            self.restart_the_game()
+        
 
     def reset_ships(self, ship_list): 
         '''
@@ -256,7 +261,37 @@ class Button:
     def deployment_phase(self): 
         pass
 
+    def update_buttons(self, game_status): 
+        '''
+        Update the buttons per game stage
+        '''
+        if self.name == 'Deploy' and game_status == False: 
+            self.name = 'Redeploy'
+        elif self.name == 'Redeploy' and game_status == True:
+            self.name = 'Deploy'
+        if self.name == 'Reset' and game_status == False: 
+            self.name = 'Radar Scan'
+        elif self.name == 'Radar Scan' and game_status == True: 
+            self.name = 'Reset'
+        if self.name == 'Randomize' and game_status == False: 
+            self.name = 'Quit'
+        elif self.name == 'Quit' and game_status == True: 
+            self.name = 'Randomize'
+        self.message = self.add_text(self.name)
+        self.message_rect = self.message.get_rect(center = self.rect.center)
+        
+    def restart_the_game(self): 
+        '''
+        Restarts the game if redeploy button is hit
+        '''
+        TOKENS.clear()
+        self.reset_ships(player_fleet)
+        self.randomize_ship_positions(computer_fleet, comupter_grid)
+        update_game_logic(comupter_grid, computer_fleet, computer_logic)
+        update_game_logic(player_grid, player_fleet, player_logic)
+
     def draw(self, window):
+        self.update_buttons(DEPLOYMENT)
         self.focus_on_button(window)
         window.blit(self.message, self.message_rect)
 
@@ -472,6 +507,18 @@ def update_game_screen(window):
     for token in TOKENS: 
         token.draw(window)
 
+    radar_scan = display_radar_scanner(RADARGRIDIMAGES, INDEXNUM, SCANNER)
+    if not radar_scan: 
+        pass
+    else:
+        window.blit(radar_scan, (comupter_grid[0][0][0], comupter_grid[0][-1][1]))
+        window.blit(RADARGRID, (comupter_grid[0][0][0], comupter_grid[0][-1][1]))
+
+    RBlip = display_radar_blip(INDEXNUM, BLIPPOSITION)
+    if RBlip: 
+        window.blit(RBlip, (comupter_grid[BLIPPOSITION[0]] [BLIPPOSITION[1]][0], 
+                            comupter_grid[BLIPPOSITION[0]][BLIPPOSITION[1]][1]))
+
     update_game_logic(player_grid, player_fleet, player_logic)
     update_game_logic(comupter_grid, computer_fleet, computer_logic)
     pygame.display.update()
@@ -506,6 +553,9 @@ def load_sprite_sheet_images(sprite_sheet, rows, cols, new_size, size):
     image = pygame.transform.scale(image, (new_size[0], new_size[1]))
     image.set_colorkey((0, 0, 0))
     return image
+
+def increase_animation_image(image_list, ind): 
+    return image_list[ind]
 
 def sort_fleet(ship, ship_list):
     """
@@ -551,6 +601,39 @@ def deployment_phase(deployment):
     else:
         return True 
 
+def pick_random_ship_location(game_logic): 
+    valid_choice = False
+    while not valid_choice: 
+        pos_x = random.randint(0, 9)
+        pos_y = random.randint(0, 9)
+        if game_logic[pos_x][pos_y] == 'o': 
+            valid_choice = True
+    return (pos_x, pos_y)
+
+def display_radar_scanner(image_list, index_num, SCANNER):
+    if SCANNER == True and index_num <= 359: 
+        image = increase_animation_image(image_list, index_num)
+        return image
+    else: 
+        return False
+
+def display_radar_blip(num, position): 
+    if SCANNER: 
+        image = None
+        if position[0] >= 5 and position[1] >= 5:
+            if num >= 0 and num <= 90: 
+                image = increase_animation_image(RADARBLIPIMAGES, num // 10)
+        elif position[0] < 5 and position[1] >= 5: 
+            if num > 270 and num <= 360: 
+                image = increase_animation_image(RADARBLIPIMAGES, (num // 4) // 10)
+        elif position[0] < 5 and position[1] < 5:
+            if num > 180 and num <= 270: 
+                image = increase_animation_image(RADARBLIPIMAGES, (num // 3) // 10)
+        elif position[0] >= 5 and position[1] < 5: 
+            if num > 90 and num <= 180: 
+                image = increase_animation_image(RADARBLIPIMAGES, (num // 2) // 10)
+        return image
+
 def update_game_logic(coord_grid, ship_list, game_logic): 
     """
     Updates the game grid with the position of the ships.
@@ -580,6 +663,9 @@ ROWS = 10
 COLUMNS = 10
 CELLSIZE = 40
 DEPLOYMENT = True
+SCANNER = False
+INDEXNUM = 0 
+BLIPPOSITION = None
 
 #Colors
 
@@ -587,6 +673,8 @@ DEPLOYMENT = True
 #Pygame Display
 GAMESCREEN = pygame.display.set_mode((SCREENWIDTH, SCREENHEIGHT))
 pygame.display.set_caption('Battleship')
+icon_image = pygame.image.load('assets/images/icon/icon.png')
+pygame.display.set_icon(icon_image)
 
 #Game Lists/Dictionaries
 FLEET = {
@@ -641,6 +729,10 @@ for row in range(8):
 
 TOKENS = []
 
+RADARGRIDIMAGES = load_animation_images('assets/images/radar_base/radar_anim',360, (ROWS * CELLSIZE, COLUMNS * CELLSIZE))
+RADARBLIPIMAGES = load_animation_images('assets/images/radar_blip/blip_', 11, (40, 40))
+RADARGRID = load_image('assets/images/grids/grid_faint.png', ((ROWS) * CELLSIZE, (COLUMNS) * CELLSIZE))
+
 #Initializing Player
 player_1 = Player()
 computer = Easy_Computer()
@@ -654,7 +746,7 @@ while run_game:
 
     for event in pygame.event.get(): 
         if event.type == pygame.QUIT: 
-            RUNGAME = False
+            run_game = False
             pygame.quit()
         elif event.type == pygame.MOUSEBUTTONDOWN: 
             if event.button == 1:
@@ -671,10 +763,20 @@ while run_game:
                 
                 for button in BUTTONS:
                     if button.rect.collidepoint(pygame.mouse.get_pos()): 
-                        button.action_on_press()
                         if button.name == 'Deploy': 
                             status = deployment_phase(DEPLOYMENT)
                             DEPLOYMENT = status
+                        elif button.name == 'Redeploy': 
+                            status = deployment_phase(DEPLOYMENT)
+                            DEPLOYMENT = status
+                        elif button.name == 'Quit': 
+                            run_game = False
+                        elif button.name == 'Radar Scan': 
+                            SCANNER = True
+                            INDEXNUM = 0
+                            BLIPPOSITION = pick_random_ship_location(computer_logic)
+                        button.action_on_press()
+
 
             elif event.button == 2:
                 print_game_logic()
@@ -686,3 +788,5 @@ while run_game:
                             ship.rotate_ship(True)
     take_turns(player_1, computer)
     update_game_screen(GAMESCREEN)    
+    if SCANNER == True: 
+        INDEXNUM += 1
