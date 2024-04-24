@@ -260,6 +260,67 @@ class Button:
         self.focus_on_button(window)
         window.blit(self.message, self.message_rect)
 
+class Player: 
+    def __init__(self): 
+        self.turn = True
+    
+    def make_attack(self, grid, logic_grid): 
+        '''
+        When it's the player's turn, the player may select a grid to fire on
+        '''
+        pos_x, pos_y = pygame.mouse.get_pos()
+
+        if pos_x >= grid[0][0][0] and pos_x <= grid[0][-1][0] + 40 and pos_y >= grid[0][0][1] and pos_y <= grid[-1][0][1] + 40: 
+            for i, row_x in enumerate(grid): 
+                for j, col_x in enumerate(row_x): 
+                    if pos_x >= col_x[0] and pos_x < col_x[0] + 40 and pos_y >= col_x[1] and pos_y <= col_x[1] + 40: 
+                        if logic_grid[i][j] != ' ':
+                            if logic_grid[i][j] == 'o':
+                                print('Hit')
+                                logic_grid[i][j] = 'T' 
+                                self.turn = False
+                        else: 
+                            logic_grid[i][j] = 'x'
+                            print('Miss')
+                            self.turn = False
+
+class Easy_Computer:
+    def __init__(self): 
+        self.turn = False
+        self.name = 'Easy Computer'
+        self.status = self.computer_status('Thinking')
+    
+    def computer_status(self, message): 
+        '''
+        Logic for Computer
+        '''
+        image = pygame.font.SysFont('Stencil', 15)
+        message = image.render(message, 1, (0, 0, 0))
+        return message
+
+    def make_attack(self, game_logic): 
+        valid_choice = False
+        while not valid_choice: 
+            row_x = random.randint(0, 9)
+            col_x = random.randint(0, 9)
+
+            if game_logic[row_x][col_x] == ' ' or game_logic[row_x][col_x] == 'o': 
+                valid_choice = True
+        
+        if game_logic[row_x][col_x] == 'o': 
+            print('Hit Player Ship')
+            game_logic[row_x][col_x] = 'T'
+            self.turn = False
+        else: 
+            game_logic[row_x][col_x] = 'x'
+            print('Miss')
+            self.turn = False
+        return self.turn
+    
+    def draw(self, window): 
+        if self.turn: 
+            window.blit(self.status, (comupter_grid[0][0][0] - CELLSIZE, comupter_grid[-1][-1][1] + CELLSIZE))
+
 #Utility Functions
 def create_game_grid(rows, cols, cellsize, pos):    
     """
@@ -279,7 +340,7 @@ def create_game_grid(rows, cols, cellsize, pos):
     
     return coord_grid
 
-def update_game_logic(rows, cols): 
+def create_game_logic(rows, cols): 
     """
     Updates the game grid with logic, ie - space and x for ships
     """
@@ -351,7 +412,11 @@ def update_game_screen(window):
 
     for button in BUTTONS:
         button.draw(window)
-  
+    
+    computer.draw(window)
+
+    update_game_logic(player_grid, player_fleet, player_logic)
+    update_game_logic(comupter_grid, computer_fleet, computer_logic)
     pygame.display.update()
 
 def load_image(path, size, rotate=False): 
@@ -408,6 +473,28 @@ def deployment_phase(deployment):
     else:
         return True 
 
+def update_game_logic(coord_grid, ship_list, game_logic): 
+    """
+    Updates the game grid with the position of the ships.
+    """
+    for i, row_x in enumerate(coord_grid):
+        for j, col_x in enumerate(row_x):
+            if game_logic[i][j] == 'T' or game_logic[i][j] == 'x':
+                continue
+            else: 
+                game_logic[i][j] = ' '
+                for ship in ship_list:
+                    if pygame.rect.Rect(col_x[0], col_x[1], CELLSIZE, CELLSIZE).colliderect(ship.rect):
+                        game_logic[i][j] = 'o'
+
+def take_turns(p1, p2): 
+    if p1.turn == True: 
+        p2.turn = False
+    else: 
+        p2.turn = True
+        if not p2.make_attack(player_logic): 
+            p1.turn = True 
+
 #Game Settings/Variables
 SCREENWIDTH = 1008 #(SCALE FACTOR BY 1.25!!!!)
 SCREENHEIGHT = 768
@@ -445,12 +532,12 @@ FLEET = {
 
 #Loading Game Variables
 player_grid = create_game_grid(ROWS, COLUMNS, CELLSIZE, (40,40))
-player_logic = update_game_logic(ROWS, COLUMNS)
+player_logic = create_game_logic(ROWS, COLUMNS)
 player_fleet = create_fleet()
 
 
 comupter_grid = create_game_grid(ROWS, COLUMNS, CELLSIZE, (SCREENWIDTH - (ROWS * CELLSIZE), 40))
-computer_logic = update_game_logic(ROWS, COLUMNS)
+computer_logic = create_game_logic(ROWS, COLUMNS)
 computer_fleet = create_fleet()
 random_ship_location(computer_fleet, comupter_grid)
 
@@ -466,7 +553,8 @@ BUTTONS = [
 
 
 #Initializing Player
-
+player_1 = Player()
+computer = Easy_Computer()
 
 #Main Game Loop
 run_game = True
@@ -487,6 +575,10 @@ while run_game:
                             ship.active = True
                             sort_fleet(ship, player_fleet)
                             ship.select_ship_and_move()
+
+                else: 
+                    if player_1.turn == True:
+                       player_1.make_attack(comupter_grid, computer_logic)
                 
                 for button in BUTTONS:
                     if button.rect.collidepoint(pygame.mouse.get_pos()): 
@@ -495,10 +587,13 @@ while run_game:
                             status = deployment_phase(DEPLOYMENT)
                             DEPLOYMENT = status
 
+            elif event.button == 2:
+                print_game_logic()
+
             elif event.button == 3: 
                 if DEPLOYMENT == True: 
                     for ship in player_fleet: 
                         if ship.rect.collidepoint(pygame.mouse.get_pos()) and not ship.check_for_rotate_collisions(player_fleet): 
                             ship.rotate_ship(True)
-
-    update_game_screen(GAMESCREEN)     
+    take_turns(player_1, computer)
+    update_game_screen(GAMESCREEN)    
