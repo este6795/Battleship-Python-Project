@@ -277,11 +277,13 @@ class Player:
                         if logic_grid[i][j] != ' ':
                             if logic_grid[i][j] == 'o':
                                 print('Hit')
+                                TOKENS.append(Tokens(REDTOKEN, grid[i][j], 'Hit', None, None, None))
                                 logic_grid[i][j] = 'T' 
                                 self.turn = False
                         else: 
                             logic_grid[i][j] = 'x'
                             print('Miss')
+                            TOKENS.apend(Tokens(GREENTOKEN, grid[i][j], 'Miss', None, None, None))
                             self.turn = False
 
 class Easy_Computer:
@@ -309,17 +311,69 @@ class Easy_Computer:
         
         if game_logic[row_x][col_x] == 'o': 
             print('Hit Player Ship')
+            TOKENS.append(Tokens(REDTOKEN, player_grid[row_x][col_x], 'Hit', FIRETOKENIMAGELIST, EXPLOSIONIMAGELIST, None))
             game_logic[row_x][col_x] = 'T'
             self.turn = False
         else: 
             game_logic[row_x][col_x] = 'x'
             print('Miss')
+            TOKENS.append(Tokens(BLUETOKEN, player_grid[row_x][col_x], 'Miss', None, None, None))
             self.turn = False
         return self.turn
     
     def draw(self, window): 
         if self.turn: 
             window.blit(self.status, (comupter_grid[0][0][0] - CELLSIZE, comupter_grid[-1][-1][1] + CELLSIZE))
+
+class Tokens: 
+    def __init__(self, image, pos, action, image_list = None, explosion_list = None, sound_file = None): 
+        self.image = image
+        self.rect = self.image.get_rect()
+        self.pos = pos
+        self.rect.topleft = self.pos
+        self.image_list = image_list
+        self.explosion_list = explosion_list
+        self.action = action 
+        self.sound_file = sound_file
+        self.timer = pygame.time.get_ticks()
+        self.image_index = 0
+        self.explosion_index = 0
+        self.explosion = False
+
+    def animate_explosion(self): 
+        '''
+        Animates Explosion sequence
+        '''
+        self.explosion_index += 1
+        if self.explosion_index < len(self.explosion_list):
+            return self.explosion_list[self.explosion_index]
+        else: 
+            return self.animate_fire()
+    
+    def animate_fire(self):
+        '''
+        Animates fire sequence
+        '''
+        if pygame.time.get_ticks() - self.timer >= 100: 
+             self.timer = pygame.time.get_ticks()
+             self.image_index += 1
+        if self.image_index < len(self.image_list):
+            return self.image_list[self.image_index]
+        else:
+            self.image_index = 0
+            return self.image_list[self.image_index]
+        
+    def draw(self, window): 
+        '''
+        Draws Tokens to screen
+        '''
+        if not self.image_list: 
+            window.blit(self.image, self.rect)
+        else: 
+            self.image = self.animate_explosion()
+            self.rect = self.image.get_rect(topleft = self.pos)
+            self.rect[1] = self.pos[1] - 10
+            window.blit(self.image, self.rect)
 
 #Utility Functions
 def create_game_grid(rows, cols, cellsize, pos):    
@@ -415,6 +469,9 @@ def update_game_screen(window):
     
     computer.draw(window)
 
+    for token in TOKENS: 
+        token.draw(window)
+
     update_game_logic(player_grid, player_fleet, player_logic)
     update_game_logic(comupter_grid, computer_fleet, computer_logic)
     pygame.display.update()
@@ -428,6 +485,27 @@ def load_image(path, size, rotate=False):
     if rotate == True: 
         image = pygame.transform.rotate(image, -90)
     return image 
+
+def load_animation_images(path, ani_num, size): 
+    '''
+    Load in a number of images to memory
+    '''
+    image_list = []
+    for num in range(ani_num): 
+        if num < 10: 
+            image_list.append(load_image(f'{path}00{num}.png', size))
+        elif num < 100: 
+            image_list.append(load_image(f'{path}0{num}.png', size))
+        else: 
+            image_list.append(load_image(f'{path}{num}.png', size))
+    return image_list
+
+def load_sprite_sheet_images(sprite_sheet, rows, cols, new_size, size): 
+    image = pygame.Surface((128, 128))
+    image.blit(sprite_sheet, (0, 0), (rows * size[0], cols * size[1], size[0], size[1]))
+    image = pygame.transform.scale(image, (new_size[0], new_size[1]))
+    image.set_colorkey((0, 0, 0))
+    return image
 
 def sort_fleet(ship, ship_list):
     """
@@ -551,6 +629,17 @@ BUTTONS = [
     Button(BUTTON_IMAGE, (120, 40), (285, 700), 'Deploy')
 ]
 
+REDTOKEN  = load_image('assets/images/tokens/redtoken.png', (CELLSIZE, CELLSIZE))
+GREENTOKEN = load_image('assets/images/tokens/greentoken.png', (CELLSIZE, CELLSIZE))
+BLUETOKEN = load_image('assets/images/tokens/bluetoken.png', (CELLSIZE, CELLSIZE))
+FIRETOKENIMAGELIST = load_animation_images('assets/images/tokens/fireloop/fire1_ ', 13, (CELLSIZE, CELLSIZE))
+EXPLOSIONSPRITESHEET = pygame.image.load('assets/images/tokens/explosion/explosion.png').convert_alpha()
+EXPLOSIONIMAGELIST = []
+for row in range(8): 
+    for col in range(8): 
+        EXPLOSIONIMAGELIST.append(load_sprite_sheet_images(EXPLOSIONSPRITESHEET, col, row, (CELLSIZE, CELLSIZE), (128, 128)))
+
+TOKENS = []
 
 #Initializing Player
 player_1 = Player()
