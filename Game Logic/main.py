@@ -386,7 +386,6 @@ class Easy_Computer:
         if self.turn: 
             window.blit(self.status, (comupter_grid[0][0][0] - CELLSIZE, comupter_grid[-1][-1][1] + CELLSIZE))
 
-
 class Hard_Computer(Easy_Computer):
     def __init__(self):
         super().__init__()
@@ -947,7 +946,7 @@ VICTORYSOUND.set_volume(0.5)
 
 DEFEATSOUND = pygame.mixer.Sound('assets/sounds/defeat.mp3')
 DEFEATSOUND.set_volume(0.5)
-DEFEATSOUND.play()
+#DEFEATSOUND.play()
 
 BACKGROUNDMUSIC = pygame.mixer.music.load('assets/sounds/background.mp3')
 pygame.mixer.music.set_volume(0.2)
